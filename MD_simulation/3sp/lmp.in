@@ -1,0 +1,45 @@
+# Three-species Coulomb relaxation at a species density of 1e24 m^-3
+
+units           real
+boundary        p p p
+atom_style      charge
+read_data       ./initial.data
+
+group           sp1 type 1
+group           sp2 type 2
+group           sp3 type 3
+group           mobile union sp1 sp2 sp3
+
+# Species temperatures exclude each species center-of-mass motion.
+compute         Tsp1 sp1 temp/com
+compute         Tsp2 sp2 temp/com
+compute         Tsp3 sp3 temp/com
+compute         Vsp1 sp1 reduce ave vx vy vz
+compute         Vsp2 sp2 reduce ave vx vy vz
+compute         Vsp3 sp3 reduce ave vx vy vz
+
+variable        Tsp1eV equal c_Tsp1/11604.51812
+variable        Tsp2eV equal c_Tsp2/11604.51812
+variable        Tsp3eV equal c_Tsp3/11604.51812
+
+pair_style      coul/long 350
+pair_coeff      * *
+pair_modify     shift yes
+kspace_style    pppm 1.0e-4
+
+fix             integrator mobile nve
+timestep        0.2
+
+thermo          100
+thermo_style    custom step time temp v_Tsp1eV v_Tsp2eV v_Tsp3eV &
+                c_Vsp1[1] c_Vsp1[2] c_Vsp1[3] &
+                c_Vsp2[1] c_Vsp2[2] c_Vsp2[3] &
+                c_Vsp3[1] c_Vsp3[2] c_Vsp3[3] &
+                etotal pe ke press vol
+thermo_modify   flush yes
+
+dump            trajectory mobile h5md 500 all.h5md position velocity image species
+dump_modify     trajectory sort id
+
+run             50000
+write_data      final.data

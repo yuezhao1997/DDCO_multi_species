@@ -1,0 +1,67 @@
+# electronic collision 2 species
+
+units           real
+boundary        p p p
+atom_style      charge
+
+# ================== Box ==================
+region          simulationbox block 0 10000 0 10000 0 10000
+create_box      2 simulationbox   # two species
+
+# ================== Particle numbers ==================
+variable        N1 equal 1000000
+variable        N2 equal 3000000
+
+create_atoms    1 random ${N1} 12345 simulationbox
+create_atoms    2 random ${N2} 67890 simulationbox
+
+group           sp1 type 1
+group           sp2 type 2
+group           all union sp1 sp2
+
+# ================== Mass & Charge ==================
+# With units real, masses are in g/mol.  These values are 1 and 3 proton masses.
+mass            1 1.007276466620409
+mass            2 3.021829399861227
+
+set             type 1 charge 1.0
+set             type 2 charge 1.0
+
+# ================== Interaction ==================
+pair_style      coul/long 350
+pair_coeff      * *
+pair_modify     shift yes
+kspace_style    pppm 1.0e-4
+
+# ================== Minimization ==================
+thermo          100
+thermo_style    custom step temp etotal pe ke press vol
+
+min_style       cg
+minimize        1e-4 1e-5 1000 10000
+reset_timestep  0
+
+# ================== Initial velocity ==================
+# 0.2 eV ≈ 2320.9 K
+variable        temperature equal 2320.9
+
+velocity        sp1 create ${temperature} 11111 mom yes dist gaussian
+velocity        sp2 create ${temperature} 22222 mom yes dist gaussian
+
+write_data      minimize.data
+
+# ================== Dynamics ==================
+fix             1 all nvt temp ${temperature} ${temperature} 10
+timestep        0.2
+
+thermo          100
+thermo_style    custom step temp etotal pe ke press vol
+
+# ================== Dump ==================
+dump            1 all h5md 500 all.h5md position velocity image species
+dump_modify     1 sort id
+
+# ================== Run ==================
+run             50000
+
+write_data      final.data
